@@ -151,12 +151,12 @@
 
   .modal-overlay{position:fixed;inset:0;background:rgba(16,20,26,.42);display:none;align-items:center;justify-content:center;z-index:60;}
   .modal-overlay.open{display:flex;}
-  .modal{background:#fdfcf9;border-radius:6px;width:min(440px,92vw);box-shadow:0 12px 32px rgba(0,0,0,.25);}
-  .modal-head{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;}
+  .modal{background:#fdfcf9;border-radius:6px;width:min(440px,92vw);box-shadow:0 12px 32px rgba(0,0,0,.25);max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;}
+  .modal-head{flex:none;padding:16px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;}
   .modal-head h3{margin:0;font-size:1rem;color:var(--navy);}
   .modal-head button{background:none;border:none;font-size:1.2rem;cursor:pointer;color:#8b8375;}
-  .modal-body{padding:18px 20px;display:flex;flex-direction:column;gap:12px;}
-  .modal-foot{padding:14px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;}
+  .modal-body{padding:18px 20px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;min-height:0;flex:1 1 auto;-webkit-overflow-scrolling:touch;}
+  .modal-foot{flex:none;padding:14px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;}
 
   @media (max-width:640px){
     .field-grid{grid-template-columns:1fr;}
@@ -315,7 +315,7 @@ details.reader{
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
 /* ============ バージョン ============ */
-const APP_VERSION = "1.5.0";          // 変更したら CHANGELOG.md も更新する
+const APP_VERSION = "1.5.1";          // 変更したら CHANGELOG.md も更新する
 const APP_BUILD_DATE = "2026-12-26";
 
 /* ============ テンプレート(元Excel/base64) ============ */
