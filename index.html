@@ -121,6 +121,7 @@
   .field.full{grid-column:1/-1;}
   .field label{font-size:.78rem;color:#6b6155;font-weight:600;}
   .field input[type=text],
+  .field input[type=password],
   .field input[type=date],
   .field input[type=tel],
   .field textarea,
@@ -163,6 +164,11 @@
   }
 
   .head-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;}
+  .sync-chip{font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid #cdd5df;background:#fff;color:#516070;cursor:pointer;white-space:nowrap;}
+  .sync-chip.ok{border-color:#9ccfae;background:#eaf7ee;color:#23693b;}
+  .sync-chip.busy{border-color:#a9c4e8;background:#eaf1fb;color:#2b5b9a;}
+  .sync-chip.err{border-color:#e4a5a5;background:#fdecec;color:#a02727;}
+  .sync-chip.off{color:#8794a3;}
   .badge-warn{background:var(--amber-soft);color:#8a5a0c;}
   .badge-file{background:#e8edf3;color:var(--steel);}
   .auto-notice{
@@ -193,7 +199,7 @@ details.reader{
   #listArea{overflow-x:auto;-webkit-overflow-scrolling:touch;}
   @media (max-width:640px){
     /* 16px未満の入力欄はiPhoneで入力時に画面が拡大されてしまうため */
-    .field input[type=text],.field input[type=date],.field input[type=tel],.field textarea,.field select,
+    .field input[type=text],.field input[type=password],.field input[type=date],.field input[type=tel],.field textarea,.field select,
     .toolbar input[type=search],select.status-filter,.mono-text{font-size:16px !important;}
     header.app-head{padding-left:16px;padding-right:16px;}
     header.app-head h1{font-size:1.25rem;}
@@ -225,6 +231,7 @@ details.reader{
     <button class="btn-settings" id="btnSettings">支店・氏名・連絡先の設定</button>
     <button class="btn-settings" id="btnBackup">バックアップ保存</button>
     <button class="btn-settings" id="btnRestore">バックアップ復元</button>
+    <button class="sync-chip off" id="syncChip" title="クラウド同期の状態（タップで今すぐ同期）">☁ 同期OFF</button>
     <input type="file" id="restoreFile" accept="application/json,.json" style="display:none;">
   </div>
 </header>
@@ -283,6 +290,12 @@ details.reader{
       <div class="field"><label>e-mail（FAX送付状用・任意）</label>
         <input type="text" id="s_email" placeholder="例）name@example.co.jp"></div>
       <hr class="sep">
+      <div class="field"><label>クラウド同期 ウェブアプリURL（GAS・任意）</label>
+        <input type="text" id="s_syncUrl" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
+      <div class="field"><label>クラウド同期 合言葉</label>
+        <input type="password" id="s_syncToken" autocomplete="off" placeholder="GASのTOKENと同じ文字列"></div>
+      <p class="hint">PC・iPhoneなど複数の端末で同じ台帳を使うための設定です。URLと合言葉を入れて保存すると、問合せ・部品図・回答書類・宛先マスタ・上の連絡先が自動で同期されます。URLと合言葉はこの端末のブラウザ内にだけ保存され、バックアップには入りません。</p>
+      <hr class="sep">
       <div class="field"><label>Gemini APIキー（任意）</label>
         <input type="password" id="s_geminiKey" autocomplete="off" placeholder="AIza… （Google AI Studioで発行）"></div>
       <div class="field"><label>Geminiモデル名</label>
@@ -302,8 +315,8 @@ details.reader{
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
 /* ============ バージョン ============ */
-const APP_VERSION = "1.4.1";          // 変更したら CHANGELOG.md も更新する
-const APP_BUILD_DATE = "2026-12-25";
+const APP_VERSION = "1.5.0";          // 変更したら CHANGELOG.md も更新する
+const APP_BUILD_DATE = "2026-12-26";
 
 /* ============ テンプレート(元Excel/base64) ============ */
 const TEMPLATE_XLSX_BASE64 = "UEsDBBQAAAAIADdAJF2+0DoZ4AAAAKkCAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHOtUkFqwzAQvOcVYu+17KSEUiznEgq5pukDhLy2TGxJaDdt8vuqTWgcCKEHn8TMameGYcvVcejFJ0bqvFNQZDkIdMbXnWsVfOzenl5gVc3KLfaa0xeyXSCRdhwpsMzhVUoyFgdNmQ/o0qTxcdCcYGxl0GavW5TzPF/KONaA6kZTbGoFcVMXIHangP/R9k3TGVx7cxjQ8R0LyWkXk6COLbKCX3gmiyyJgbyfYT5lBuJTj3QNccaP7BdT2n/5uCeLyNcEf1QK9/M87OJ50i6sjli/c0zHNa5kTF/CzEp5c3LVN1BLAwQUAAAACAA3QCRddUrn3DgCAACVAwAADwAAAHhsL3dvcmtib29rLnhtbI1TzW7TQBC+8xTW3hPHSRPSKE4VnFqtxJ+a0p7X9jhest61djdNUoSUIg5cEFw4gQS98QAcES8TWngMxuukFMGBg+2ZnZ1vvm9m3N9b5Nw5A6WZFD7x6g3igIhlwsTEJ0+Ow1qXONpQkVAuBfhkCZrsDe7051JNIymnDuYL7ZPMmKLnujrOIKe6LgsQGEmlyqlBV01cXSigic4ATM7dZqPRcXPKBKkQeup/MGSashhGMp7lIEwFooBTg+x1xgpNBv2UcTipBDm0KB7SHGkHlMfEHdzQfqyciMbTWRHibZ+klGtAoZmcP4qeQmxQEeWcOAk1EMi8wAoR48wst3f/wJIGU7AeHpYHJwzm+ne8dC30gVTsXApD+ThWknOfGDXblEXGhsX/iozLjh3TSG8PF6dMJHLuE5zV8pY9t+YpS0yGk+y0ujvbswNgk8z4pOvtNoljaHRUdswn7QampUxpY4tYFIpKzgDrlR4Kcm8pssPbfh1hO/v92+X1p6/r1cWPL6+vP3xcr1ZX796sL15evX21foHG+5+Xn0shmHGYIC+7TgYTz5hmEUc9qscwoA6Tlq23LYLNiHFMzICyQ5gJJOiVjBWkD2SCEENE28RvZrjxR8ANRQn1RsMrYWFh7mtjv5uF4xLtv5aOs0hBtWZ244gzU8wnz+52mp2g22nWmkOvVfO8/XbtXmunXQv3wxDbGoyC3fA5bp9F7eETVPS1UfgrHUE6XuLgF9UmDi0lF29Vb8vM3e7L4BdQSwMEFAAAAAgAN0AkXfaw8YIeAgAA0QgAABMAAAB4bC90aGVtZS90aGVtZTEueG1s3ZVNb9swDIbv+xWC7qviuAnSIE4xLAt2KLBDtt0ZmbbVSLIhqe3y76fITuKvocMwYOh8iUg9fEWKjL26/6EkeUZjRakTGt1MKEHNy1ToPKHfvm7fLyixDnQKstSY0CNaer9+t4KlK1Ah8eHaLiGhhXPVkjHLvRvsTVmh9ntZaRQ4b5qcpQZevKySbDqZzJkCoWkTb34nvswywXFT8ieF2tUiBiU4n7otRGUp0aB8jl8CSNfnJD9JPEXYk4NLs+Mh85p9EHuDrYD0EJ1+rMn3H6UhzyATOgkPZesVuwDSDbksPA3XAOlh+pretNYbcj29AADnvpTh2dEC4kncsC2oXo7kEM/voMu39OMBD3GMPf34yt8O+IWne/q3V3424PndHb/cSQuql/MRfhpF2OEDVEihD6M3jmf6gmSl/DyKz2YRLPYNfqVYa3zqeO06w9SaIwWPpdl6IDTXz6gm7lhhBtxzH4wASUklHC+2oIQ8+hQp4QUYi84383Q0LBFaMRt8hO9PZAfavh7J7Z9Fsl7iSug3WsU1cdZuVGibahtCyp07SnywoUhbSpFuvTMYAbuMRVX4JQ2Kl53a6gT9cwU2LEvqrkVeEjqPZ6erg8q/aXxv/VJVaUKtzikBmfvPAXcmDHNlrNuALeoUwkl1h5RwaJr3k36byqx/OZhlyN0vPFfT79Uio7t/H2Zjme3z7f85v/3CWOdvywYf9rNn/RNQSwMEFAAAAAgAN0AkXfSrbqBeBgAAWn0AAA0AAAB4bC9zdHlsZXMueG1s7V3bbts2GL7fUwjKsKulOviY1XbRufOwDRiKJgUGZL2QLdoWKpGaRLdxL9Nn6eWwARuwm1z1VfIAeYVRki1LtulGjiSSLZ0LS79I/p8+fTz9pOLekyvPVd6AIHQQ7KvGI11VAJwg24GzvvryYnTaVZUQW9C2XARBX12CUH0y+KoX4qULzucAYIWUAMO+OsfY/07TwskceFb4CPkAkitTFHgWJqfBTAv9AFh2GGXyXM3U9bbmWQ5UBz248EYeDpUJWkDcVxupSUm+frIJtnZTVZLihsgmUH4EEASWq2p7E7fyiS+/Pm3qZ688zdaW5EPJ1M5n+v3jh5NvT070x5cvfnj26ps/Fgg//vjhNDmIr0TlaCv0g94Uwc1NGC01sQx64TvljeUSkxH7tTyQnN/d/Hl3849yd/P37fW/t9f/3b5/f3v9V5RmanmOu0xSNSLDZG4FISE7Kcfsxo6T0rd86HkfTwMn4ShbpM5rdrM6gsbJJRwsQHRtkZyGROhubEgxtPMYfkUYKecWDJXhz78o58Nt72Zpniq82zpc0u+zQtnT7rNCIdF8PFgo5RVMY748iAwe6QPuJf6KGmjHdXO9TGQY9HwLYxDAETlRVscXS590AJD0eUkxcbpPpJ4F1tIwW/fPECLXsSMUsyFyUaAEs3FfHY2GevQXFTPeukA+o1FcfqbM1Fv8Re5yjAKb9OjpfXbUtU2xHWuGoOW+9Pvq1HJDoKamZ+gtXBsHPRdMMfETOLN59I2RH8FBGCOPHKzzREiSkkv1oMSjCyKBORkdlOhuXa4HbGfhqWvv2+4IlN2Upd/7tteiUHbtvCCrGkrt3il62ZjFgVOdau73dPhVbdWNzl5chZ5Zrcj2MLY28cZXvbiK1D6myDiCwlxURzytenqxKkdVe2+WQceUeeocCXAHio0W42TiWudzr847M4eHdVc93UVa6A2KehogQRo/9tXzMC72w0cucBV4ktUhK2M6wn4QWf9EZe9wrebhR93PhQ/vXEn0PtWnoCpXB+GgNwGuex5l+W2axgNNnSC4mu4urcH4RCeHjuuuDpOSVieW77vLEYoKiaOzieH7OEnO9NR1ZtADWwmfBwiDCY5XGmPzoGetEypzFDjvSNFR6Ha2WtmLFiaxM4lMye2rCgZX+AXCVlIKwfQ2sPwLYkwZd6AdOybXwnngwNcXaOSklwlNfgpDcdHkNbDXIOeOTbJmUmpX0y2m9A1PxrE8rXBuE5U1Z5laa0YcMKYEQwFzdN2SYCQYCUaCkWCOAdNs8NRTNg2u0DR5QrPagsWLcM4Yc6Nlx+/JaD4zkO8cPZC/mu5CzwJ6IHbRRvU52prFaLv/E6fMhA6TNiEGEGQ5W1skZwWExiNp1dXPz5m11oOlVihOUUHtTDzVx1iHq8opBGUPb8++NJGV0JiVSJkgbVmXJ5kJwtkZV61ZFMjnnTGDVjcN2ZrtvDF0uMuUjJXU/ssZQHySCSqYWdZMYXRWP2e0BZ2GMJzVXTepMmuyoEyILpMW7WsJIzKWMaCcyNrCUFZ3vaQNZTuSsYKMdYVhjJvQrDiUSZHxzpjRkJSVNF+iMMZlvIybceyZMDLjJlwmDmW1qKxdRGVGt1TOYrPYKqMNMgy5YFK4MTPECTLWPy+nCk1GzIoHMwwmIbMj4j/81E0mETMx2jNa/EegqsnLNgODSZhRhMAsdSmTEmXkct7E0QqwFFpRoVGCs1wKjZeghkibgHjhzJCRoCNIo4Q1KiZN6AaN0gVIyqiUmWzaMzFmm1TSKGEN2Z4dIo0yd5KkHSKNEtaQpB0KbZgytFE8tCG3AxWPbTAJb4tROWmcmUx0JjhnTPadicEZvRMQZ+sZNw2ayWSTiyBCo/WcbEgTQ2j02ilJK147mWx0EaN2iv+WKzcyY0KZKKtPtPasIY7QaqmarU/rTJxJOj8yk5xRZUbbHdqQe9CK60y+6PT5vujEzUBDTgHEeG9HhPVNmsYaTHbsicAYdSttg8lWWkEmALSFugZlZMblQh0/rLHZsCEIa9Q27YtfDtBW/z0086MA6X8SbasZqxL9xmr0+6qBF0FPWRsvHBc7MDnTdjMMkedZ6TtSrVyGBjWDcqm/SjO1c5naezMtggDAyTLN08nlaR7Kk/PVzeXr7Mv3HATR40qznOWyJD/0uiGTnGx+FX3wP1BLAwQUAAAACAA3QCRdwtUxl6gAAAAaAQAAIwAAAHhsL3dvcmtzaGVldHMvX3JlbHMvc2hlZXQxLnhtbC5yZWxzjY/LCsIwEEX3fkWYvUnrQkSadiNCt1I/ICTTNNg8SOLr781GseDC5cy9c4bTdA87kxvGZLzjUNMKCDrplXGaw3k4rnfQtavmhLPIpZImExIpNy5xmHIOe8aSnNCKRH1AV5LRRytyGaNmQciL0Mg2VbVl8ZsB7YJJesUh9qoGMjwD/sP242gkHry8WnT5xwumorgXj4IUUWPmQOl79wlrWrDAiiJbOLYvUEsDBBQAAAAIADdAJF3MHuhkggwAAKpJAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1svdxNb+PGAQbge3+FoEPRHmKJQ+qLtR1Y/BaZbNDdNGhvXImyiZVElaLt3T3FSYHmELRFC7S7QA/NLWiBFGh6aoL+mBq7SU75Cx2SM+SQL0M4gaU9eO1nhpzhO/zQiBKP33y6XnWugngXRpuTrnTU73aCzTxahJvzk+67j8w3xt3OLvE3C38VbYKT7rNg133z9EfH11H8ZHcRBEmHrmCzO+leJMlW7fV284tg7e+Oom2woSXLKF77Cf0zPu/ttnHgL7KF1qse6feHvbUfbrr5GtT4LuuIlstwHujR/HIdbJJ8JXGw8hPa/d1FuN3xtT1d3Gl9i9i/ppvK+yN0Uc9LivVJCqxvHc7jaBctk6N5tGZdw62c9CaV7Xwakx+2JmlAN/UqTEeK8JWt53fZyrUfP7ncvkHXvaVJPQ5XYfIs2+Du6XG2/nfizjJcJUH8VrSgg7z0V7uAlm398+BhkLy7zcqTR9E7FHhx7/S4xxY+PV6EdDzSnnXiYHnSPZPUtxWSVslq/CIMrnfC753dRXRt0g5ervwdX1+GVhwuvHATUE3iS4Y/j661aGXTMOh+Khb8KqCpcYjD8wvaRS9YJsUqE//xw2AVzJNgIS734DJZ0UYePls/jlbFChbB0r9cJWkXaHNRzP2K9viku0nzXNFVRtu0CS1YrdLt7HbmaV2Hrn+odDvPo2j9cO6vaEpSvy/8/Xa2eF3TPD3/WXSZxcJK00PrcRQ9SSldbz8dpWwr0ny3fnoYsl50Oz7Vq6DsTfl3vmhn92s2IuWApSsWf+dDY2a7DB1rlgRN4b1wkVycdMdHk6EyVuTRoIiJDoodpJHTXitHhBY8p6PBieUf5UF7wVWwogtkHRKNtpBvX6/SgdNjGuou+5nGu/K3u3QA2Urnl7skWrOe5UN0ES4Wwaax2azNtf+UdpP+H26y/3fJs2yIaNj5aiRyJGX76x2aZHanNglrkxRtkqJNGurkjk1+j62UWYtyY4t33sjv0aLCWlQaWpT6R0S5/yYHrMlBQ5PKXmIdshaHDS0O97KNI9biqLFFZQ/bOGYtjg+260xYi5PGbdzHOEp9fhboN7Q5ORqP9tAmPwtI5alH/iHJfp8zj8QPS0lubDQPt5efaPNXPH7inx7H0XUnzk6NedP5Oblsm/5KlKP0QlDrRl6dXwDyeKBrsIF0u9Pmpmky2SmELrujenXaP+5dpR1kNTReo8dAr4NRB7MOVh3sOjh1mNXBFaBHwyoSIy2JTe45LZL1YVB0SquDXgejDmYdrDrYdXDqMMthWIaTw6gAL4cxpCUfdv86k7N+TIqOTeV6hHXQ62DUwayDVQe7Dk4dZjmkZ6Niz5eqe77LqkhZlQ2tsqQv83yWwemjB/rZL3/y0+PeMl1WGZLhpLq8VyzPG32bCYFhUVqGZXR0f4NSaXTQ0qjcv/99YZBvvSxETqqRTVkV8Xwk185HRZVih2EyEBZSqgsZrMpQqDKoVjGLKsVeBWKDOExGwoqH1RXPWJWxUGVU29OKKsXxK0pl0IZtg3b/YzbM+yEcwLmQfnkEg+ggBojJpDw6LCakzBuWckBmIC6Ix0SGNEdtp8PBPR54eZqjvB/i7j2uHQGsirgz184rWlGlyBvEADGZiIeAVLvWW0WdYgSYiPu3VDtPOkWdYkxAXBBPlMqYjNvGRM6mvPc6KOO8I+LxKdXPS6zORKxTPzEVdYphATFATBALxAZxQGYgLognSiXyyYEjn2QdkSsX39ope1rUKc4zIDqIAWKCWCA2iAMyA3FBPFEqAaevMw6acDbNol2RxIhrl7xpWanIGElHMpBMJAvJ5kTEbtUumE5ZqZwNALlIXoWq+bfOq8iRfO/559MVWS4vnEgako5kIJlIFpLHCSdNUtusifT3sD/mExJZvK5Jo/r+WFQqEwLSkQwkE8lCsjkJr+g4CZczJBfJ44Sv2aTWWdc+0pZx7wPSkHQkA8lEspBsTmK2MmYL5CJ5nBqybZs67SVbBbMF0pB0JAPJRLKQbE5itgpmC+QieZwasm2bIe4l2wFmC6Qh6UgGkolkIdmcxGwHmC2Qi+Rxasi2bSK3l2yHmC2QhqQjGUgmkoVkcxKzHWK2QC6Sx6kh29Zp3T6yHTVc3eozu7JSmTaQjmQgmUgWks1JTHuEaQO5SB6nhrRbJ2z7SHuMezKQhqQjGUgmkoVkcxKzHWO2QC6Sx6kh29aZ2T6yZVMY4Q0fJA1JRzKQTCQLyeYkZjvBbIFcJI8TZkta52R7yJbk0xOlnDBOkTQkHclAMpEsJJuRmC0nIVskF8nj1JBt63xrH9lKmC2QhqQjGUgmkoVkM6pkK2G2QC6Sx6kh20PP3QiBcwKShqQjGUgmkoVkE5ypEZypIblIHvnOmRo59EyN5BMbRRKyBdKQdCQDyUSykGxORMiWkSxkC+QieZwabtS2ztT28B4YySc2SuVVWe3N9GlZqUwbSEcykEwkC8lGcpBmSC6SV6Fq2q1zt32knU91lGHLzQ1eZySEDaQjGYxa36Q3y0pl/GxVYyF+IAdphuQieZzwHXXSOr3bR/z5bGggvqdO+vX8WSXx1AKkIxmcxPdtiVTPv6hU5g+rspEcTpU7w7XRnfFKwkdCkLwKVUekdVI4uv9bpySfMQ3Kw3XKaSjkD6QjGUgmkoVkIzlIMySXkXjVFKSabOsEULrvWPPJ0kC8JUnk+o5eVCqDBtKRDCQTyUKykRykGZKL5FWoGnXrfPD+b1iTfPZU/cxG/U4dqzQYC2ED6ZzEe6ikdkfKYJWG4ktvIAvJ5iTe7yL1G0u8knBjCclF8ipU/TxV2yRyD5/HkPMpl/iBDEZD4b0PJJ2T8Lk9XJeJZCHZSA4j8YMZSC6Sxwk/myEfeg4p51Ouofh6kdTvUbFKwokFRAcxQEwQC8QGcXgXxRdZpPYqa8YrCScZJI9Tw2cEDz3BlNnnGcWdGkhD0pEMJBPJQrKRHKQZkovkVaia7aEnmLKM2QJpSDqSgWQiWUg2koM0Q3KRvApVsz30rUBZwWyBNCQdyUAykSwkG8lBmiG5SF6Fqtke+lagPMBsgTQkHclAMpEsJBvJQZohuUheharZHvpWoDzEbIE0JB3JQDKRLCQbyUGaIblIXoWq2R76VqA8wmyBNCQdyUAykSwkG8lBmiG5SF6Fqtke+safPMZsgTQkHclAMpEsJBvJQZohuUheharZHvrGnzzBbIE0JB3JQDKRLCQbyUGaIblIXoWqX7Y49I0/pQ/ZImlIOpKBZCJZSDaSgzRDcpG8ClWzbZ203d97QdVGWycs9/0GlMK+jiW8r4ekIelIBpKJZCHZSA7SDMlF8iqUB9sTvpm4DuLz7JvtO5rJ5SbJDiCB80cPTCXVzd7Srbkrq57c4NOBqg0a3BiodpPPBqrX5NORaowa3BypVpPbI9Vr8ulY9cYNfjZRvUmTS301/YRzQwu0xGssOZMk1ZKaUjqTiGrl3wuDEllNP13ZVKKoVv49KCgZqOkn25pKhqqVf38JSmhgUlMyZ9JYtaTGbKSJakmN6RCaDmnMgNAMSGMGhGZAGjMgNAPSmAFRVI80ZTAlA1UnjXsYLTEbS6ZkqOqkKR2DlpiNJRYtsRtLZrTEayw5I3RnI02JTslE1UhTogYtsRpLHFriNZZM5b6qyU2jYNASu7HkTCaqpzSWKGlJ/hZoeU44Pd7G4SZ5sM0eBdO5CPz0GTa74lx7Xj5ZpC4Pg+LsexHF4fNok/grLdgkQSx8E/sqiJNwjgW9/Dkpb/nxeUgbXmXPH+kfKWQyHkrFP/Z8krSEkL4kj/m/SfZIkdTlbudxlNALQlapm21CEKd/DCRpLEl9Ig/psgp9HbyMoiQvIrx9uhGX287W3wbxw/B5kH+nXngSSfb8FvY9con9WTzAo9tJV/EgztpbRNebRxfB5gHdYno9ikO6wdkDdk662yhOYj9MaE9X/vzJ2Wbx3kWYFI+E6SxiX3j6ypyOixat0yf17NIHqGwqAevbMH3bul8mW8o82obpSGWHZ56DmW1yZxEulzT9TWKG8a5squAHi4VxVV5iT4+jxSJ/cgzdW4Tf6a/5Gk9/7K+3P/OynxL53/tfvP7r3796+cU3H//r1Z9ubm8+e/35p6///Fv6y6u//fvVHz66ff/mq5f/+fqTj7/98rNvv/zn7Qd/fPX7v9A6tx98fvvhJ7cf0p8f3d784/WL33396YtvPnlxe/Ob25v/3t68vH3/g6wDrNXjnrhZp8fsQUSdWA3pnhU7i/x5LcVjlk7/D1BLAwQUAAAACAA3QCRdRr9HEs4CAAALCAAAFAAAAHhsL3NoYXJlZFN0cmluZ3MueG1srVXbTttAEH3vV1h+bnESJERREkSpeGilqhL0A0xYSKTETr0OKn3yOkCBkIZ7QFxTyrUFKgXEJS4fw8aJ8+Rf6KyNIsRFmBRpbXnOzuXM7Mw62P4lEecGkYJjshTi/U0+nkNSRO6LSQMh/lNP16tWnsOqKPWJcVlCIX4IYb49/CKIscqBqYRDfFRVk22CgCNRlBBxk5xEEuz0y0pCVEFUBgScVJDYh6MIqYm4EPD5WoSEGJN4LiKnJDXEN/t5LiXFPqdQpwsEXvPhII6Fgwqsj/Dq5QbFeIhXlRTihXAw5YoYWMYdAH91EX8Lk5QuWVJd4IOsyly3KGGu8917rruTbfeLiVh8yN0PMEBwYjgJteGkGIE8gTFGyiDiw+XLQmXDCAoq03sGRrZxYBtFzjb+UP2Y6qc0nab60W1ezQyIREUFo2s7f6D1Ua4vn4/m/xeuepytrKxTTTPnc5QMm1NjVIePZauwaxtjgDhi1jbG66wFdubsecjl0oVVmKysjFXyW67RIwaVuSNG4CJ/SzvsyRqIM9ZAWRtpyEEPijcYeNScJdX5fTN32pADlvRaxjRyNF2ytnP1Bm6IhzmVbZSEbUzbxnd3hECsL9uYAbzeITfwWcApWaXksFxauLl177rSSqyRyBbVJynJUPLrKp8xszBaM5T8pGSaku3yGeDzTE3Tn3bs5uiIeXjuyaaW3mWVWi6y1k6v0nSRpkn15ISSHarrlZ2MQ/MSnFJ9tt7yTyxo+WzC2l2kGnELel0+MlErLIJ769sxJXknyJLXVGsLP2rapnvMwNzNAqoIOJtOPeNuAeKUE1LYpmQfcErOKclZe0UnZA5oWcb43bweKLDTmp5Urc2/NW3DNg5t48jbxO+tw9x4o7G8Bi1UPZiDd+X3sDebXL5cWvR6/UAEcP807bt3zf3ab32tLR0+TlY49vWmw5ORe4HeLqcAf/PwP1BLAwQUAAAACAA3QCRdEF4BygoCAACvBAAAGAAAAHhsL2RyYXdpbmdzL2RyYXdpbmcxLnhtbJ1U247bIBB971cg3rtgJ/Y6UexVtNH2pWpX3fYDKIaYiosFbOz8fcGXOGlXVVv5wcOcM+d4BvDuoVcSnJh1wugSJncYAqapqYU+lvDb16f3BQTOE10TaTQr4Zk5+FC92/W13XbuYEGo124bliVsvG+3CDnaMEXcnWmZDig3VhEflvaIaku6oKwkSjHOkWstI7VrGPOHEYGTHvkPNUWEnuv/6msM54Kyg6Gvimk/ilgmiQ+zcI1oHayGPn1nHpmUe00bYwGrhd+7EoZxxOzE4daoMaJGVqsdmsM595nz6n6zCSYXLKYG2JquSvMxH+M5GQlJsl4X+IINNejW0ZvFOXvbeZVlefGPzmmRZ/lbzrOfa8e3Pr20z3by+3R6tkDUJQwnSRMVjsz+1ZuXhrQMpHBSGFiXgliNJuRayw0R2fbcqvgO+wX6Eq5Wm2KNg/y5hHmR5WGkEEWc9R7QQNgkuIg4DYTkPg2LiKNFqLXOf2BGgRiUsDad3tvQIowgOX10PgbHemqA1D8SCLiS4VSeiAQZxrPlNSe95qTZxEEXRbQYx1JnpKifhJTDwh6/P0oLQmkJKY7PVHxDkxp0ob9VjuGfJTDGi/8NTQnP7JiXehq6W0buz5KNTl8YD/vYx40cWuVB4Ncc45xR/xvT6CWnhDYWzts76aPr40OlCNfvQDyZWTcXbsrFn031E1BLAwQUAAAACAA3QCRda792BN8AAABCAgAACwAAAF9yZWxzLy5yZWxzrZLPasMwDIfvfQqje+O0hTFGnF7KoLcyugfQbCUxif9ga1v29jNjsHWUsMGOln/69CHU7Gc3iRdK2QavYFPVIMjrYKzvFTye79e3sG9XzQNNyCWSBxuzKD0+KxiY452UWQ/kMFchki8/XUgOuTxTLyPqEXuS27q+kek7A9oLpjgaBeloNiDOb5F+ww5dZzUdgn525PnKiB+JQsbUEyuYJ/ka0vgUwlgVKMjrLtu/upgFF0eMBhmlDonWMRVIYkv5y6p0n0o5fySWvHb/uSOambwhs6yEMX4arRp5cQvtO1BLAwQUAAAACAA3QCRd+6tSpYUBAAAQAwAAEQAAAGRvY1Byb3BzL2NvcmUueG1sfVJRT8MgEH73VzS8U2g7dZKtS9T4pMmS1Wh8Q3p2aEsJMOf+vbRd2dTFhIe7+777OL5jtvhq6ugTjJWtmqMkpigCJdpSqmqOHos7PEWRdVyVvG4VzNEOLFrkZzOhmWgNLE2rwTgJNvJCyjKh52jtnGaEWLGGhtvYM5QH31rTcOdTUxHNxQevgKSUXpAGHC+546QTxDooor1kKYKk3pi6FygFgRoaUM6SJE7IgevANPZkQ48cMRvpdhpOUkcwsL+sDMTtdhtvs57q50/I88P9qn8qlqqzSgDKZ/tBmDDAHZSRF2DDdSPylN3cFnco9xpXOElxmhR0ys4zlk1eZuRXfyc4xK3JO/SQ+LgEK4zUzu9wAH8UfF5zVW284Tko/LjqKaHUrbLm1j34pb9JKK93XuNEbV9aGqm6gVKaZphO/Cloys6njF6+hL6RFGxo9kL/+pBeYJrhhBaUMm/FZHrkwyjQz2HgU3YfNqf9jSHtnmo3r+8g3OBDSHzspKthKI/hn0+cfwNQSwMEFAAAAAgAN0AkXV6WAY/7AAAAnAEAABAAAABkb2NQcm9wcy9hcHAueG1snZDBbsIwDIbve4oq4tomRB1DKA3aNO2EtB06tFuVJS5kapOocVF5+wXQgPN8sn9bn+1frKe+yw4wROtdReYFIxk47Y11u4p81m/5kmQRlTOq8w4qcoRI1vJBfAw+wIAWYpYILlZkjxhWlEa9h17FIrVd6rR+6BWmcthR37ZWw6vXYw8OKWdsQWFCcAZMHq5AciGuDvhfqPH6dF/c1seQeFLU0IdOIUhBb2ntUXW17UGyJF8L8RxCZ7XC5Ijc2O8B3s8rKC8LXjwVfLaxbpyar+WiWZTZ3USTfvgBjbTkbPYy2s7kXNB73Im9vZgt548FS3Ee+NMEvfkqfwFQSwMEFAAAAAgAN0AkXcHlIph9AQAAwgYAABMAAABbQ29udGVudF9UeXBlc10ueG1svVU7b8IwEN75FZHXKjF0qKoqgaGPsUUqnSs3vhCXxLZs8/r3PSeBIgqkiIgliX33Pe7OcuLRqiyCBRgrlEzIIOqTAGSquJDThHxMXsJ7Mhr24slagw0wV9qE5M7pB0ptmkPJbKQ0SIxkypTM4dJMqWbpjE2B3vb7dzRV0oF0ofMcZBg/QcbmhQueV7hd6yKcBI91npdKCNO6EClzGKY+Sg/iDBT2BHAh+Z67sHEWIbLKsbnQ9ua4gpbTPQFR+sr8/mHEt4bDkCqAmDdstxEcgjEz7pWVmEBXBf30xdClMrMvpWYRWoo6Lu+I8K7keWoqy0QKXKXzEiGR1QYYtzmAQ/PVOyqZkC36Do8R1M/BxR4qmhZB69YF2K7LrUj/0eoKYJtxV4vBlYfdOPjV7rANW/62GeTMAH93Bi+azkexy93igxu29Gmbj8v70RCd0q1nf42Jo6uxUdriJWzg/NI2eh4daiQC48TpU75VROqLewn+WuXA/2r3Ylr9k4Y/UEsBAhQDFAAAAAgAN0AkXb7QOhngAAAAqQIAABoAAAAAAAAAAAAAAIABAAAAAHhsL19yZWxzL3dvcmtib29rLnhtbC5yZWxzUEsBAhQDFAAAAAgAN0AkXXVK59w4AgAAlQMAAA8AAAAAAAAAAAAAAIABGAEAAHhsL3dvcmtib29rLnhtbFBLAQIUAxQAAAAIADdAJF32sPGCHgIAANEIAAATAAAAAAAAAAAAAACAAX0DAAB4bC90aGVtZS90aGVtZTEueG1sUEsBAhQDFAAAAAgAN0AkXfSrbqBeBgAAWn0AAA0AAAAAAAAAAAAAAIABzAUAAHhsL3N0eWxlcy54bWxQSwECFAMUAAAACAA3QCRdwtUxl6gAAAAaAQAAIwAAAAAAAAAAAAAAgAFVDAAAeGwvd29ya3NoZWV0cy9fcmVscy9zaGVldDEueG1sLnJlbHNQSwECFAMUAAAACAA3QCRdzB7oZIIMAACqSQAAGAAAAAAAAAAAAAAAgAE+DQAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sUEsBAhQDFAAAAAgAN0AkXUa/RxLOAgAACwgAABQAAAAAAAAAAAAAAIAB9hkAAHhsL3NoYXJlZFN0cmluZ3MueG1sUEsBAhQDFAAAAAgAN0AkXRBeAcoKAgAArwQAABgAAAAAAAAAAAAAAIAB9hwAAHhsL2RyYXdpbmdzL2RyYXdpbmcxLnhtbFBLAQIUAxQAAAAIADdAJF1rv3YE3wAAAEICAAALAAAAAAAAAAAAAACAATYfAABfcmVscy8ucmVsc1BLAQIUAxQAAAAIADdAJF37q1KlhQEAABADAAARAAAAAAAAAAAAAACAAT4gAABkb2NQcm9wcy9jb3JlLnhtbFBLAQIUAxQAAAAIADdAJF1elgGP+wAAAJwBAAAQAAAAAAAAAAAAAACAAfIhAABkb2NQcm9wcy9hcHAueG1sUEsBAhQDFAAAAAgAN0AkXcHlIph9AQAAwgYAABMAAAAAAAAAAAAAAIABGyMAAFtDb250ZW50X1R5cGVzXS54bWxQSwUGAAAAAAwADAAXAwAAySQAAAAA";
@@ -383,6 +396,9 @@ function openSettings(){
   $("s_fax").value = defaults.fax || "";
   $("s_geminiKey").value = gemini.key || "";
   $("s_geminiModel").value = gemini.model || "";
+  const sc = loadSyncCfg();
+  $("s_syncUrl").value = sc.url || "";
+  $("s_syncToken").value = sc.token || "";
   settingsOverlay.classList.add("open");
 }
 function closeSettings(){ settingsOverlay.classList.remove("open"); }
@@ -398,13 +414,19 @@ $("btnSettingsSave").addEventListener("click", ()=>{
     tel: $("s_tel").value,
     fax: $("s_fax").value,
   };
-  saveDefaults(defaults);
+  saveDefaults(defaults); touchSettings();
+  const oldSync = loadSyncCfg();
+  const newSync = {url:$("s_syncUrl").value.trim(), token:$("s_syncToken").value.trim()};
+  saveSyncCfg(newSync);
+  const syncChanged = newSync.url!==oldSync.url || newSync.token!==oldSync.token;
   const newKey = $("s_geminiKey").value.trim();
   gemini = {key:newKey, model:$("s_geminiModel").value.trim(), agreed: newKey === gemini.key ? gemini.agreed : false};
   saveGemini(gemini);
   closeSettings();
   showToast("設定を保存しました");
   renderFromLine();
+  updateSyncChip();
+  if(syncChanged && newSync.url && newSync.token) syncNow(true); else scheduleSync();
 });
 
 /* ============ データ層 (IndexedDB) ============ */
@@ -478,7 +500,10 @@ function blankEntry(){
     faxSubject: "",          // 空なら自動
     faxMachine: "",          // 「表題の件、」に続く対象機（空なら 商品名・型式 から自動）
     faxRequest: "",          // 依頼文（空なら問合せ種別から自動）
-    faxPages: "1"
+    faxPages: "1",
+    updatedAt: 0,            // 最終更新(ms)。クラウド同期で新しい方を採用するための印
+    photoHash: "",           // 写真の識別用ハッシュ（同期で変更検知に使う）
+    answerHash: ""           // 回答書類の識別用ハッシュ
   };
 }
 function statusOf(e){ return e.receivedDate ? "done" : "wait"; }
@@ -1425,6 +1450,7 @@ btnSave.addEventListener("click", async ()=>{
   const isNew = !draft.id;
   if(isNew) draft.id = uid();
   try{
+    await stampEntry(draft);
     await idbPut(draft);
   }catch(e){
     console.error(e);
@@ -1439,6 +1465,7 @@ btnSave.addEventListener("click", async ()=>{
   showToast("保存しました");
   try{ if(navigator.storage && navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
   updateStorageInfo();
+  scheduleSync();
 });
 
 btnDelete.addEventListener("click", async ()=>{
@@ -1447,11 +1474,13 @@ btnDelete.addEventListener("click", async ()=>{
   try{
     await idbDelete(draft.id);
   }catch(e){ showToast("削除に失敗しました"); return; }
+  addTomb(draft.id);
   entries = entries.filter(e=>e.id!==draft.id);
   renderList();
   closePanel();
   showToast("削除しました");
   updateStorageInfo();
+  scheduleSync();
 });
 
 /* ============ 問合せのコピー（複製して新規作成） ============ */
@@ -1511,11 +1540,13 @@ $("restoreFile").addEventListener("change", async (ev)=>{
       if(e.answerFileDataUrl){ ne.answerFile = dataUrlToBlob(e.answerFileDataUrl); }
       delete ne.answerFileDataUrl;
       if(!ne.id) ne.id = uid();
+      await stampEntry(ne);
       await idbPut(ne);
     }
     entries = await idbAll();
     renderList(); updateStorageInfo();
     showToast("復元しました");
+    scheduleSync();
   }catch(e){ console.error(e); showToast("復元に失敗しました（"+(e.message||"ファイルを確認してください")+"）"); }
 });
 
@@ -1612,7 +1643,7 @@ function loadMakers(){
   }catch(e){}
   return SEED_MAKERS.map(m=>Object.assign({}, m));
 }
-function saveMakers(){ try{ localStorage.setItem(MAKERS_KEY, JSON.stringify(makers)); }catch(e){} }
+function saveMakers(){ try{ localStorage.setItem(MAKERS_KEY, JSON.stringify(makers)); }catch(e){} touchSettings(); scheduleSync(); }
 let makers = loadMakers();
 function blankMaker(){ return {id:"", name:"", dept:"", attn:"ご担当者", short:"", fax:""}; }
 function upsertMaker(m){
@@ -1825,6 +1856,204 @@ async function exportFaxXlsx(){
   showToast("FAX送付状（Excel）を出力しました");
 }
 
+
+/* ============ クラウド同期（GAS） ============ */
+/* 仕組み: 各問合せに updatedAt(ms) を持たせ、端末とGASの新しい方を採用する。
+   削除は「墓標(tomb)」として記録し、他の端末にも伝える。写真・回答書類はハッシュが違うときだけ送受信する。 */
+const SYNC_KEY = "priceInquiryLedger_sync_v1";           // {url, token}（バックアップには入れない）
+const TOMB_KEY = "priceInquiryLedger_tombs_v1";          // {id: 削除時刻}
+const SETTINGS_TS_KEY = "priceInquiryLedger_settingsTs_v1";
+const SYNC_SETTINGS_ID = "__settings__";                 // 宛先マスタ＋連絡先を同期するための特別な1件
+function loadSyncCfg(){
+  try{ return Object.assign({url:"", token:""}, JSON.parse(localStorage.getItem(SYNC_KEY)||"{}")); }
+  catch(e){ return {url:"", token:""}; }
+}
+function saveSyncCfg(c){ try{ localStorage.setItem(SYNC_KEY, JSON.stringify(c)); }catch(e){} }
+function loadTombs(){ try{ return JSON.parse(localStorage.getItem(TOMB_KEY)||"{}") || {}; }catch(e){ return {}; } }
+function saveTombs(t){ try{ localStorage.setItem(TOMB_KEY, JSON.stringify(t)); }catch(e){} }
+function addTomb(id){ const t = loadTombs(); t[id] = Date.now(); saveTombs(t); }
+function getSettingsTs(){ return Number(localStorage.getItem(SETTINGS_TS_KEY)||0) || 0; }
+function setSettingsTs(n){ try{ localStorage.setItem(SETTINGS_TS_KEY, String(n)); }catch(e){} }
+function touchSettings(){ setSettingsTs(Date.now()); }
+
+async function sha256Hex(buf){
+  try{
+    if(window.crypto && crypto.subtle){
+      const d = await crypto.subtle.digest("SHA-256", buf);
+      return Array.from(new Uint8Array(d)).slice(0,10).map(b=>b.toString(16).padStart(2,"0")).join("");
+    }
+  }catch(e){}
+  const u = new Uint8Array(buf); let h = 5381;
+  for(let i=0;i<u.length;i++){ h = ((h<<5)+h+u[i]) | 0; }
+  return "f" + (h>>>0).toString(16) + u.length.toString(16);
+}
+async function stampEntry(e){
+  e.updatedAt = Date.now();
+  e.photoHash = e.photoDataUrl ? await sha256Hex(new TextEncoder().encode(e.photoDataUrl)) : "";
+  e.answerHash = e.answerFile ? await sha256Hex(await e.answerFile.arrayBuffer()) : "";
+}
+
+async function syncApi(cfg, action, extra){
+  const res = await fetch(cfg.url, {
+    method:"POST", redirect:"follow",
+    headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body: JSON.stringify(Object.assign({token:cfg.token, action}, extra||{}))
+  });
+  if(!res.ok) throw new Error("通信エラー("+res.status+")");
+  let j;
+  try{ j = await res.json(); }catch(e){ throw new Error("GASの応答を読めません（URLを確認してください）"); }
+  if(!j.ok){
+    if(j.error === "auth") throw new Error("合言葉が違います");
+    throw new Error(j.error || "GASエラー");
+  }
+  return j;
+}
+
+let syncing = false, syncQueued = false, syncTimer = null, syncState = "off", syncMsg = "", lastSyncAt = 0;
+function updateSyncChip(){
+  const chip = $("syncChip");
+  if(!chip) return;
+  const cfg = loadSyncCfg();
+  chip.className = "sync-chip";
+  if(!cfg.url || !cfg.token){ chip.classList.add("off"); chip.textContent = "☁ 同期OFF"; chip.title = "設定でGASのURLと合言葉を入れると、複数の端末で共有できます"; return; }
+  if(syncState === "busy"){ chip.classList.add("busy"); chip.textContent = "☁ 同期中…"; }
+  else if(syncState === "err"){ chip.classList.add("err"); chip.textContent = "☁ 同期エラー"; chip.title = syncMsg + "（タップで再試行）"; }
+  else{
+    chip.classList.add("ok");
+    const t = lastSyncAt ? new Date(lastSyncAt) : null;
+    chip.textContent = "☁ 同期済み" + (t ? " " + String(t.getHours()).padStart(2,"0") + ":" + String(t.getMinutes()).padStart(2,"0") : "");
+    chip.title = "タップで今すぐ同期";
+  }
+}
+function scheduleSync(){
+  const cfg = loadSyncCfg();
+  if(!cfg.url || !cfg.token) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(()=> syncNow(false), 1500);
+}
+async function syncNow(manual){
+  const cfg = loadSyncCfg();
+  if(!cfg.url || !cfg.token || !db){ if(manual) showToast("設定でGASのURLと合言葉を入れてください"); updateSyncChip(); return; }
+  if(syncing){ syncQueued = true; return; }
+  syncing = true; syncState = "busy"; updateSyncChip();
+  try{
+    const changed = await syncOnce(cfg);
+    syncState = "ok"; syncMsg = ""; lastSyncAt = Date.now();
+    if(changed){ entries = await idbAll(); renderList(); updateStorageInfo(); }
+    if(manual) showToast("同期しました");
+  }catch(e){
+    console.error("sync failed", e);
+    syncState = "err"; syncMsg = e.message || String(e);
+    if(manual) showToast("同期に失敗しました：" + syncMsg);
+  }finally{
+    syncing = false; updateSyncChip();
+    if(syncQueued){ syncQueued = false; setTimeout(()=>syncNow(false), 500); }
+  }
+}
+
+function entryMetaForPush(e){
+  const data = Object.assign({}, e);
+  delete data.photoDataUrl; delete data.answerFile;
+  return data;
+}
+
+async function syncOnce(cfg){
+  let changed = false;
+  const listRes = await syncApi(cfg, "list");
+  const remote = new Map(listRes.entries.map(r=>[r.id, r]));
+  let local = await idbAll();
+
+  // 以前から入っていた問合せ（更新印なし）に印を付ける → 初回同期で全件がクラウドへ上がる
+  for(const e of local){
+    if(!e.updatedAt || (e.photoDataUrl && !e.photoHash) || (e.answerFile && !e.answerHash)){
+      const keep = e.updatedAt || Date.now();
+      await stampEntry(e); e.updatedAt = keep;
+      await idbPut(e);
+    }
+  }
+  local = await idbAll();
+  const localMap = new Map(local.map(e=>[e.id, e]));
+  const tombs = loadTombs();
+
+  // --- クラウド → この端末 ---
+  for(const r of listRes.entries){
+    if(r.id === SYNC_SETTINGS_ID) continue;
+    const lo = localMap.get(r.id);
+    const tombTs = tombs[r.id] || 0;
+    if(r.deleted){
+      if(lo && lo.updatedAt <= r.updatedAt){ await idbDelete(r.id); localMap.delete(r.id); changed = true; }
+      delete tombs[r.id];
+      continue;
+    }
+    if(tombTs && tombTs >= r.updatedAt) continue;        // この端末で削除済み → あとでクラウドにも伝える
+    if(tombTs && tombTs < r.updatedAt) delete tombs[r.id];   // 削除後にどこかで更新された → 復活させる
+    if(!lo || r.updatedAt > lo.updatedAt){
+      const needPhoto  = !!r.photoHash  && (!lo || lo.photoHash  !== r.photoHash);
+      const needAnswer = !!r.answerHash && (!lo || lo.answerHash !== r.answerHash);
+      const g = await syncApi(cfg, "get", {id:r.id, files:{photo:needPhoto, answer:needAnswer}});
+      const ne = Object.assign(blankEntry(), g.data || {});
+      ne.id = r.id; ne.updatedAt = r.updatedAt;
+      ne.photoHash = r.photoHash || ""; ne.answerHash = r.answerHash || "";
+      ne.photoDataUrl = "";
+      ne.answerFile = null;
+      if(r.photoHash){ ne.photoDataUrl = needPhoto ? (g.photo||"") : (lo ? lo.photoDataUrl : ""); }
+      if(r.answerHash){ ne.answerFile = needAnswer ? (g.answer ? dataUrlToBlob(g.answer) : null) : (lo ? lo.answerFile : null); }
+      await idbPut(ne); localMap.set(r.id, ne); changed = true;
+    }
+  }
+
+  // --- この端末 → クラウド ---
+  for(const lo of localMap.values()){
+    const r = remote.get(lo.id);
+    if(r && r.updatedAt >= lo.updatedAt) continue;
+    const payload = {id:lo.id, updatedAt:lo.updatedAt, deleted:false, data:entryMetaForPush(lo),
+                     photoHash:lo.photoHash||"", answerHash:lo.answerHash||""};
+    if(lo.photoHash && (!r || r.photoHash !== lo.photoHash)) payload.photo = {dataUrl: lo.photoDataUrl};
+    if(lo.answerHash && (!r || r.answerHash !== lo.answerHash)) payload.answer = {dataUrl: await blobToDataUrl(lo.answerFile)};
+    await syncApi(cfg, "push", {entry:payload});
+  }
+  for(const id of Object.keys(tombs)){
+    const r = remote.get(id);
+    if(!r){ delete tombs[id]; continue; }                 // クラウドに無い → 伝える必要なし
+    if(r.deleted){ delete tombs[id]; continue; }
+    if(tombs[id] >= r.updatedAt){
+      await syncApi(cfg, "push", {entry:{id, updatedAt:tombs[id], deleted:true}});
+      delete tombs[id];
+    }
+  }
+  saveTombs(tombs);
+
+  // --- 宛先マスタ・連絡先 ---
+  const rs = remote.get(SYNC_SETTINGS_ID);
+  const lts = getSettingsTs();
+  if(rs && !rs.deleted && rs.updatedAt > lts){
+    const g = await syncApi(cfg, "get", {id:SYNC_SETTINGS_ID, files:{}});
+    const d = g.data || {};
+    if(Array.isArray(d.makers)){ makers = d.makers; try{ localStorage.setItem(MAKERS_KEY, JSON.stringify(makers)); }catch(e){} }
+    if(d.defaults && typeof d.defaults === "object"){ defaults = Object.assign(loadDefaults(), d.defaults); saveDefaults(defaults); }
+    setSettingsTs(rs.updatedAt);
+    if(typeof renderFromLine === "function") renderFromLine();
+  }else if(!rs || lts > rs.updatedAt){
+    const ts = lts || Date.now();
+    await syncApi(cfg, "push", {entry:{id:SYNC_SETTINGS_ID, updatedAt:ts, deleted:false,
+      data:{makers, defaults}, photoHash:"", answerHash:""}});
+    setSettingsTs(ts);
+  }
+  return changed;
+}
+
+function startAutoSync(){
+  $("syncChip").addEventListener("click", ()=>{
+    const cfg = loadSyncCfg();
+    if(!cfg.url || !cfg.token){ openSettings(); return; }
+    syncNow(true);
+  });
+  document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) syncNow(false); });
+  window.addEventListener("online", ()=> syncNow(false));
+  setInterval(()=>{ if(!document.hidden) syncNow(false); }, 60000);
+  syncNow(false);
+}
+
 /* ============ 初期化 ============ */
 (async function init(){
   $("appVer").textContent = "v" + APP_VERSION;
@@ -1843,6 +2072,8 @@ async function exportFaxXlsx(){
   }
   renderList();
   updateStorageInfo();
+  updateSyncChip();
+  startAutoSync();
 })();
 </script>
 </body>
